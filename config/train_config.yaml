@@ -1,0 +1,25 @@
+# 硬件配置
+device_num: 8                # 使用8张GPU
+cuda_visible_devices: "0,1,2,3,4,5,6,7"  # 指定GPU编号
+master_port: 29500           # 分布式训练主端口
+
+# 数据配置
+imgsz: 640                   # 输入图像尺寸
+batch_size_per_card: 12      # 单卡batch size（8卡总96）
+workers: 16                  # 数据加载线程数
+gradient_accumulation: 2     # 梯度累积（显存优化）
+
+# 训练超参
+epochs: 100                  # 训练轮数
+lr0: 0.01                    # 初始学习率
+momentum: 0.937              # 动量
+weight_decay: 0.0005         # 权重衰减
+save_period: 10              # 权重保存间隔（每10epoch）
+
+# 路径配置（项目根目录相对路径）
+data_root: "./data/CAMO"                 # CAMO数据集根目录
+visual_img_root: "./data/visual_images"  # 10张可视化图像目录
+train_weights_save_dir: "./results/train_weights"  # 权重保存目录
+visual_save_dir: "./results/visualization"          # 可视化结果保存目录
+log_dir: "./logs"                                   # 日志目录
+camo_zip_path: "/wangchao/数据/CAMO.zip"            # 原始CAMO压缩包路径

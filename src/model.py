@@ -9,31 +9,24 @@ class FeatureFusionYOLOv8(nn.Module):
         # 替换第一层卷积（适配6通道输入）
         self.conv0 = Conv(6, 32, 3, 2)  # 原始3→32 → 6→32
         
-        # 修正：获取YOLOv8的backbone层（跳过原始第一层Conv）
-        # base_model.model.children()的结构：[初始Conv, CSP模块1, CSP模块2, ..., Neck, Head]
-        # 取除初始Conv外的所有backbone层（从索引1开始）
-        backbone_layers = list(base_model.model.children())[1:-2]  # 排除Head和Neck的部分
-        
-        # 构建新的backbone：自定义conv0 + 原始backbone后续层
+        # 正确拆分YOLOv8的层：仅替换backbone的第一层，保留其余结构
+        # base_model.model的结构：[backbone, neck, head]
         self.backbone = nn.Sequential(
-            self.conv0,
-            *backbone_layers
+            self.conv0,  # 替换原backbone的第一层卷积
+            *list(base_model.model[0].children())[1:]  # 保留原backbone的剩余层
         )
-        self.neck = list(base_model.model.children())[-2]  # Neck层
-        self.head = list(base_model.model.children())[-1]  # Head层
+        self.neck = base_model.model[1]  # 完整复用neck
+        self.head = base_model.model[2]  # 完整复用head
 
     def forward(self, x):
-        x = self.backbone(x)
+        x = self.backbone(x)  # 输出多尺度特征图列表（符合neck的输入要求）
         x = self.neck(x)
         return self.head(x)
 
 # 测试模型（可选）
 if __name__ == '__main__':
-    # 加载基础YOLOv8-S
     base_model = YOLO('yolov8s.pt').model
-    # 构建融合模型
     fusion_model = FeatureFusionYOLOv8(base_model)
-    # 测试输入：6通道 (1,6,640,640)
-    test_input = torch.randn(1, 6, 640, 640)
+    test_input = torch.randn(1, 6, 640, 640)  # 6通道输入
     output = fusion_model(test_input)
-    print(f"模型输出形状：{[o.shape for o in output]}")
+    print(f"模型输出形状：{[o.shape for o in output]}")  # 应与原YOLOv8输出形状一致

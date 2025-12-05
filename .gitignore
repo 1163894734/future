@@ -3,3 +3,4 @@ data/
 *pycache*
 *.pt
 *.log
+*.pty

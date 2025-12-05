@@ -1,6 +1,8 @@
 import os
 import torch
 import numpy as np
+import cv2  # 补充缺失的cv2导入（原代码中使用了但未导入）
+from tqdm import tqdm  # 导入tqdm库
 from torch.utils.data import DataLoader, DistributedSampler
 from torch.nn.parallel import DistributedDataParallel as DDP
 from ultralytics import YOLO
@@ -20,20 +22,17 @@ def train(rank, world_size, config):
     fusion_model = DDP(fusion_model, device_ids=[rank], find_unused_parameters=True)
     
     # 3. 加载数据集
-    # 加载数据集的部分（修正为你的实际路径）
-    train_img_dir = os.path.join(config['data_root'], "train")  # CAMO-D的train图像目录
-    train_label_dir = os.path.join(config['data_root'], "labels/train")  # 转换后的YOLO标注
-    val_img_dir = os.path.join(config['data_root'], "test")  # CAMO-D的test作为val
-    val_label_dir = os.path.join(config['data_root'], "labels/val")  # 转换后的test标注
+    train_img_dir = os.path.join(config['data_root'], "train")
+    train_label_dir = os.path.join(config['data_root'], "labels/train")
+    val_img_dir = os.path.join(config['data_root'], "test")
+    val_label_dir = os.path.join(config['data_root'], "labels/val")
     
     train_dataset = CAMODataset(train_img_dir, train_label_dir, config['imgsz'])
     val_dataset = CAMODataset(val_img_dir, val_label_dir, config['imgsz'])
     
-    # 分布式采样器
     train_sampler = DistributedSampler(train_dataset)
     val_sampler = DistributedSampler(val_dataset)
     
-    # 数据加载器
     train_loader = DataLoader(
         train_dataset,
         batch_size=config['batch_size_per_card'],
@@ -58,7 +57,14 @@ def train(rank, world_size, config):
         train_sampler.set_epoch(epoch)
         total_loss = 0.0
         
-        for batch_idx, (imgs, labels) in enumerate(train_loader):
+        # 仅主进程显示进度条，避免多进程混乱
+        if rank == 0:
+            pbar = tqdm(enumerate(train_loader), total=len(train_loader), 
+                       desc=f"Epoch {epoch+1}/{config['epochs']}", leave=False)
+        else:
+            pbar = enumerate(train_loader)
+        
+        for batch_idx, (imgs, labels) in pbar:
             # 数据移到GPU
             imgs = imgs.to(rank, non_blocking=True)
             labels = labels.to(rank, non_blocking=True)
@@ -86,16 +92,15 @@ def train(rank, world_size, config):
             
             total_loss += loss.item()
             
-            # 打印日志（仅主进程）
-            if rank == 0 and batch_idx % 10 == 0:
-                print(f"Epoch [{epoch+1}/{config['epochs']}], Batch [{batch_idx}/{len(train_loader)}], Loss: {loss.item():.4f}")
+            # 在进度条上显示当前损失（仅主进程）
+            if rank == 0:
+                pbar.set_postfix({"batch_loss": f"{loss.item():.4f}"})
         
         # 保存权重（仅主进程）
         if rank == 0:
             avg_loss = total_loss / len(train_loader)
             print(f"Epoch [{epoch+1}/{config['epochs']}], Avg Loss: {avg_loss:.4f}")
             
-            # 每save_period保存一次
             if (epoch + 1) % config['save_period'] == 0:
                 weight_path = os.path.join(
                     config['train_weights_save_dir'],
@@ -108,15 +113,10 @@ def train(rank, world_size, config):
     torch.distributed.destroy_process_group()
 
 if __name__ == '__main__':
-    # 1. 加载配置
     config = load_config("config/train_config.yaml")
-    # 2. 创建目录
     create_dirs(config)
-    # 3. 解压CAMO数据集
     unzip_camo(config['camo_zip_path'], config['data_root'])
-    # 4. 设置GPU可见性
     os.environ['CUDA_VISIBLE_DEVICES'] = config['cuda_visible_devices']
-    # 5. 启动8卡训练
     torch.multiprocessing.spawn(
         train,
         args=(config['device_num'], config),

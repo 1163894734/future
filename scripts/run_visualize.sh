@@ -1,6 +1,6 @@
 #!/bin/bash
 cd /wangchao/future
-source /root/anaconda3/bin/activate py38
+source /root/miniconda3/bin/activate py38
 
 # 指定训练好的权重
 MODEL_PATH="results/train_weights/camo_fused_epoch_100.pth"

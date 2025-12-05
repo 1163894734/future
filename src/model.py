@@ -1,21 +1,26 @@
 import torch
 import torch.nn as nn
 from ultralytics import YOLO
-from ultralytics.nn.backbone import Conv
+from ultralytics.nn.modules import Conv
 
 class FeatureFusionYOLOv8(nn.Module):
     def __init__(self, base_model):
         super().__init__()
         # 替换第一层卷积（适配6通道输入）
         self.conv0 = Conv(6, 32, 3, 2)  # 原始3→32 → 6→32
-        # 复用YOLOv8-S的Backbone/Neck/Head
+        
+        # 修正：获取YOLOv8的backbone层（跳过原始第一层Conv）
+        # base_model.model.children()的结构：[初始Conv, CSP模块1, CSP模块2, ..., Neck, Head]
+        # 取除初始Conv外的所有backbone层（从索引1开始）
+        backbone_layers = list(base_model.model.children())[1:-2]  # 排除Head和Neck的部分
+        
+        # 构建新的backbone：自定义conv0 + 原始backbone后续层
         self.backbone = nn.Sequential(
             self.conv0,
-            *list(base_model.model.children())[0][1:],  # 跳过原始第一层卷积
-            *list(base_model.model.children())[1:-2]     # Neck前的层
+            *backbone_layers
         )
-        self.neck = list(base_model.model.children())[-2]
-        self.head = list(base_model.model.children())[-1]
+        self.neck = list(base_model.model.children())[-2]  # Neck层
+        self.head = list(base_model.model.children())[-1]  # Head层
 
     def forward(self, x):
         x = self.backbone(x)

@@ -8,6 +8,52 @@ imgsz: 640                   # 输入图像尺寸
 batch_size_per_card: 12      # 单卡batch size（8卡总96）
 workers: 16                  # 数据加载线程数
 gradient_accumulation: 2     # 梯度累积（显存优化）
+class_names:                 # 类别别名（class_id 0~42 对应顺序）
+  - bird
+  - octopus
+  - snake
+  - cat
+  - insect
+  - person
+  - fish
+  - lizard
+  - butterfly
+  - sea horse
+  - moth
+  - crocodile
+  - owl
+  - frog
+  - leopard
+  - shrimp
+  - deer
+  - wolf
+  - fox
+  - sea dragon
+  - squirrel
+  - spider
+  - sloth
+  - flatfish
+  - dog
+  - turtle
+  - bear
+  - rabbit
+  - weasel
+  - crab
+  - sheep
+  - dolphin
+  - tiger
+  - lion
+  - giraffe
+  - monkey
+  - seal
+  - camel
+  - kangaroo
+  - snail
+  - mouse
+  - hedgehog
+  - pig
+num_classes: 43              # 总类别数（class_id 0~42，共43类）
+
 
 # 训练超参
 epochs: 100                  # 训练轮数

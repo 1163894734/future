@@ -1,2 +1,5 @@
 *.jpg
 data/
+*pycache*
+*.pt
+*.log

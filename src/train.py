@@ -109,7 +109,7 @@ def train(rank, world_size, config):
 
 if __name__ == '__main__':
     # 1. 加载配置
-    config = load_config("../config/train_config.yaml")
+    config = load_config("config/train_config.yaml")
     # 2. 创建目录
     create_dirs(config)
     # 3. 解压CAMO数据集
